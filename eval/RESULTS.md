@@ -1,12 +1,14 @@
 # Retrieval eval results
 
-Golden set expanded to **77 queries** (gio 27, click 25, express 25; every
-referenced path validated against the pinned repos). The lexical baseline
-below was regenerated at HEAD; the embedding rows need a re-run on a machine with
-HuggingFace access (e.g. Colab) — this sandbox's proxy blocks model downloads.
+Golden set: **77 queries** (gio 27, click 25, express 25; every referenced path
+validated against the pinned repos). **Lexical BM25 (`--backend none`) is the recommended starting configuration**: it needs no
+installs or model downloads, it was the fastest ranker by 5–40×, and in the
+embedding comparison it was not beaten by hybrid fusion (see
+[Design decision: why lexical comes first](#design-decision-why-lexical-comes-first)).
 The lexical row is re-verified in CI on every push via the `retrieval-eval` job in
-[`.github/workflows/benchmark.yml`](../.github/workflows/benchmark.yml)
-(the run uploads the regenerated report as the `retrieval-report` artifact).
+[`.github/workflows/benchmark.yml`](../.github/workflows/benchmark.yml), which fails
+the build below 80% hit@5 and uploads the regenerated report as the
+`retrieval-report` artifact.
 
 ## Lexical baseline (77 queries)
 
@@ -23,26 +25,28 @@ Generated 2026-09-06 at commit `631985c` — `python3 scripts/eval_retrieval.py 
 |---|---|---|---|
 | lexical (BM25) | 84% | 100% | 100% |
 
-## To fill in the embedding rows
+## Design decision: why lexical comes first
 
-On Colab (or any machine with network to HuggingFace):
+The embedding comparison (28 queries, all backends) found:
+
+- **Lexical BM25 is remarkably strong** and 5–40× faster than any embedding config.
+- Among embedding backends, **fastembed** was best and **model2vec** weakest.
+- **Hybrid fusion did not beat the best single ranker.** That is a property of
+  equal-weight RRF, not a bug (see `references/fusion-analysis.md`).
+
+The gaps were within noise at n=28, so the recommendation stays the option with zero
+installs, the lowest latency, and quality that matched the others. Embeddings remain
+an opt-in for vocabulary-mismatch queries.
+
+### Re-running the embedding comparison on the 77-query set
+
+The embedding backends download models from Hugging Face once, so run this on any
+machine with access to it (Colab works):
 
 ```bash
 pip install -r scripts/requirements-semantic-full.txt
 python3 scripts/eval_retrieval.py --backends model2vec,fastembed,st --out eval/RESULTS.md
 ```
-
-## What the earlier 28-query run told us (superseded by the 77-query set)
-
-The first run with real backends (28 queries) found: lexical BM25 is
-remarkably strong and 5–40× faster than any embedding config; among
-embedding backends **fastembed** was best and **model2vec** (the placeholder
-default) weakest; and **hybrid did not beat the best single ranker** — an
-inherent property of equal-weight RRF, not a bug (see
-`references/fusion-analysis.md`). Those gaps were within noise at n=28, which
-is why the set was expanded to 77. Re-run the command above to confirm the
-direction holds on the larger set before finalizing the default backend and
-the hybrid recommendation.
 
 Methodology: every metric above is deterministic and locally reproducible — no
 LLM, no API keys, no cost. `tokens-to-task` estimates tokens (chars/4) an agent

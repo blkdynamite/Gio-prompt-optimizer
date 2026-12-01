@@ -1,28 +1,34 @@
 # Gio 🌱
 
-**Your vibe-coding sidekick. Lean, clean, and easy on the planet.**
+**A Claude Code plugin that hands Claude exact `file:line` spans instead of whole files: 6–14× fewer input tokens, measured on real repos.**
 
 [![benchmark](https://github.com/blkdynamite/Gio-prompt-optimizer/actions/workflows/benchmark.yml/badge.svg)](https://github.com/blkdynamite/Gio-prompt-optimizer/actions/workflows/benchmark.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![plugin 0.4.0](https://img.shields.io/badge/claude%20code%20plugin-0.4.0-blue.svg)](.claude-plugin/plugin.json)
 
-Gio is a free, open-source [Claude Code](https://claude.com/claude-code) plugin
-that makes every token go further. Instead of reading whole files, it finds the
-exact lines a task needs, hands big lookups to helper agents, and keeps your
-context small — so a capped session gets more work done and your bill shrinks.
-It also keeps your project tidy, remembers why you made each decision, and
-checks the work before it ships.
+Gio is a free, open-source [Claude Code](https://claude.com/claude-code) plugin.
+It indexes your repo (BM25, with optional local embeddings), turns each question
+into the few line ranges that answer it, and tells Claude to read only those. It
+also hands big lookups to helper agents, checkpoints long sessions before
+auto-compact, keeps a decision log, and reviews changes before they ship.
 
 ```
 /plugin marketplace add blkdynamite/Gio-prompt-optimizer
 /plugin install gio@blkdynamite-plugins
 ```
 
-**Measured, not promised:** 13.6× fewer input tokens on
-[Click](https://github.com/pallets/click), 9.8× on
-[FastAPI](https://github.com/fastapi/fastapi), and 45–89% fewer context tokens
-on real coding tasks run with and without Gio. Details and caveats below;
-everything reproduces on your machine with no API key.
+## Results at a glance
+
+Every number below reproduces locally with no API key (methodology and caveats
+in the linked sections).
+
+| What was measured | Result |
+|---|---|
+| Input tokens vs. reading whole files ([self-benchmark](#benchmark-it-on-your-own-repo), 8 probe questions per repo) | **13.6×** fewer on [Click](https://github.com/pallets/click) · **9.8×** on [FastAPI](https://github.com/fastapi/fastapi) · **6.1×** on Gio itself |
+| Real coding tasks on Click, same model with vs. without Gio, patches functionally tested ([A/B demo](#does-it-actually-cut-tokens-a-measured-demo)) | **−45% / −89%** context tokens · **−37% / −88%** cost · 4 turns instead of 28 on task B |
+| Retrieval quality on 77 labelled queries across 3 pinned repos ([eval](#measured-not-asserted)) | hit@5 **87%** · hit@1 64% · MRR@10 0.74 · ~20 ms p50 — CI fails below 80% hit@5 |
+
+Savings grow with repo size: below ~2–4k LOC the whole repo is cheap to read anyway.
 
 Website: [gio-prompt-optimizer.vercel.app](https://gio-prompt-optimizer.vercel.app) (source in [`site/`](site/)).
 
@@ -40,38 +46,6 @@ Building with AI is amazing — but it's easy to:
 - 🐛 **Ship bugs** — no review step before things go live.
 
 Gio fixes all four — and estimates the money and carbon you saved doing it.
-
----
-
-## What it looks like
-
-Ask Gio *"how much have I saved?"* and you get this:
-
-```
-============================================================
-  Gio — Your Coding Impact
-============================================================
-  USAGE (actual)
-    Spent          : $41.88
-    Energy         : 1.225 kWh
-    Water          : 1.16 L
-
-  ESTIMATED SAVINGS vs a naive baseline (2.5x input)
-    (modeled, not measured)
-    Money          : ~$204.38
-    Energy         : 1.387 kWh (~114 phone charges)
-    Water          : 1.32 L (~5 glasses)
-    CO2            : 0.555 kg (~1.4 miles not driven)
-
-  ********************************************************
-  MILESTONE! ~$200.00+ estimated savings
-  vs a naive workflow — money likely kept in your pocket
-  and a lighter footprint. An estimate, but keep it up!
-  ********************************************************
-```
-
-*(Example numbers from a month of heavy use. Your numbers come from your own
-Claude Code logs — nothing leaves your machine.)*
 
 ---
 
@@ -197,6 +171,34 @@ python3 scripts/impact.py --help      # all options
 It reads the usage logs Claude Code already keeps on your computer. No account,
 no upload, no tracking.
 
+Example output:
+
+```
+============================================================
+  Gio — Your Coding Impact
+============================================================
+  USAGE (actual)
+    Spent          : $41.88
+    Energy         : 1.225 kWh
+    Water          : 1.16 L
+
+  ESTIMATED SAVINGS vs a naive baseline (2.5x input)
+    (modeled, not measured)
+    Money          : ~$204.38
+    Energy         : 1.387 kWh (~114 phone charges)
+    Water          : 1.32 L (~5 glasses)
+    CO2            : 0.555 kg (~1.4 miles not driven)
+
+  ********************************************************
+  MILESTONE! ~$200.00+ estimated savings
+  vs a naive workflow — money likely kept in your pocket
+  and a lighter footprint. An estimate, but keep it up!
+  ********************************************************
+```
+
+*(Example numbers from a month of heavy use. Your numbers come from your own
+Claude Code logs — nothing leaves your machine.)*
+
 ---
 
 ## Semantic retrieval (optional)
@@ -249,7 +251,8 @@ Compare them on your own machine with
 `python3 scripts/eval_retrieval.py --backends model2vec,fastembed,st` — in
 our 28-query run `fastembed` was the strongest and hybrid fusion showed no
 measured benefit over the best single ranker
-([why](references/fusion-analysis.md)), which is why lexical is the default. There's also an opt-in
+([why](references/fusion-analysis.md)), which is why lexical (`--backend none`) is the
+recommended starting point. There's also an opt-in
 [promptfoo](https://promptfoo.dev) harness in
 [`eval/promptfoo/`](eval/promptfoo/) that grades end-to-end answer quality
 with an LLM judge using your own API key.
