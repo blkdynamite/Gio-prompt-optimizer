@@ -251,8 +251,9 @@ Compare them on your own machine with
 `python3 scripts/eval_retrieval.py --backends model2vec,fastembed,st` — in
 our 28-query run `fastembed` was the strongest and hybrid fusion showed no
 measured benefit over the best single ranker
-([why](references/fusion-analysis.md)), which is why lexical (`--backend none`) is the
-recommended starting point. There's also an opt-in
+([why](references/fusion-analysis.md)). The default (`model2vec`) adds embeddings when
+they are installed and falls back to lexical-only automatically when they are not,
+so indexing never fails for lack of extras. There's also an opt-in
 [promptfoo](https://promptfoo.dev) harness in
 [`eval/promptfoo/`](eval/promptfoo/) that grades end-to-end answer quality
 with an LLM judge using your own API key.

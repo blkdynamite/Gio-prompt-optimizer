@@ -1,8 +1,8 @@
 # Retrieval eval results
 
 Golden set: **77 queries** (gio 27, click 25, express 25; every referenced path
-validated against the pinned repos). **Lexical BM25 (`--backend none`) is the recommended starting configuration**: it needs no
-installs or model downloads, it was the fastest ranker by 5–40×, and in the
+validated against the pinned repos). **Lexical BM25 always builds and is what you get with zero installs** (the default
+`model2vec` backend falls back to it automatically): it needs no installs or model downloads, it was the fastest ranker by 5–40×, and in the
 embedding comparison it was not beaten by hybrid fusion (see
 [Design decision: why lexical comes first](#design-decision-why-lexical-comes-first)).
 The lexical row is re-verified in CI on every push via the `retrieval-eval` job in
@@ -34,7 +34,7 @@ The embedding comparison (28 queries, all backends) found:
 - **Hybrid fusion did not beat the best single ranker.** That is a property of
   equal-weight RRF, not a bug (see `references/fusion-analysis.md`).
 
-The gaps were within noise at n=28, so the recommendation stays the option with zero
+The gaps were within noise at n=28, so lexical stays the guaranteed baseline: zero
 installs, the lowest latency, and quality that matched the others. Embeddings remain
 an opt-in for vocabulary-mismatch queries.
 
